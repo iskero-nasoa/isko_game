@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{layout :: layout(
+          ~{::title},
+          ~{::#viewContent},
+          ~{::head-extras},
+          ~{::#viewScripts}
+      )}">
+<head>
+    <title th:text="${tournament.name + ' — GameArena'}">Tournament &mdash; GameArena</title>
+    <th:block th:fragment="head-extras">
+        <style>
+            .status-badge-DRAFT            { background:#6c757d22; color:#adb5bd; border:1px solid #6c757d55; }
+            .status-badge-REGISTRATION_OPEN{ background:#19875422; color:#75b798; border:1px solid #19875455; }
+            .status-badge-IN_PROGRESS      { background:#ffc10722; color:#ffc107; border:1px solid #ffc10755; }
+            .status-badge-COMPLETED        { background:#0d6efd22; color:#6ea8fe; border:1px solid #0d6efd55; }
+            .status-badge-CANCELLED        { background:#dc354522; color:#ea868f; border:1px solid #dc354555; }
+            .detail-label { color:#adb5bd; font-size:.78rem; text-transform:uppercase;
+                            letter-spacing:.06em; font-weight:600; }
+            .participant-row:hover { background-color:#2d304522 !important; }
+        </style>
+    </th:block>
+</head>
+<body>
+
+<div id="viewContent">
+    <div class="container py-5">
+
+        <!-- Back link -->
+        <a th:href="@{/tournaments}" class="text-secondary text-decoration-none small">
+            <i class="bi bi-arrow-left me-1"></i>Back to Tournaments
+        </a>
+
+        <!-- Flash messages -->
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show mt-3" role="alert">
+            <i class="bi bi-check-circle me-2"></i><span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <div class="row g-4 mt-1">
+
+            <!-- ── Left column: info + actions ──────────────────── -->
+            <div class="col-12 col-lg-4">
+
+                <div class="card mb-3">
+                    <div class="card-body">
+
+                        <!-- Status + internal badge -->
+                        <div class="d-flex gap-2 flex-wrap mb-3">
+                            <span class="badge rounded-pill fs-6 fw-normal px-3 py-2"
+                                  th:classappend="'status-badge-' + ${tournament.status.name()}"
+                                  th:text="${tournament.status.name().replace('_',' ')}">Status</span>
+                            <span th:if="${tournament.isInternal}"
+                                  class="badge rounded-pill"
+                                  style="background:#2E75B622;color:#2E75B6;border:1px solid #2E75B655;">
+                                <i class="bi bi-lock me-1"></i>Internal
+                            </span>
+                        </div>
+
+                        <h3 class="fw-bold mb-3" th:text="${tournament.name}">Tournament Name</h3>
+
+                        <!-- Detail rows -->
+                        <div class="mb-2">
+                            <div class="detail-label mb-1">Game Type</div>
+                            <div th:text="${tournament.gameType}">—</div>
+                        </div>
+                        <div class="mb-2">
+                            <div class="detail-label mb-1">Format</div>
+                            <div th:text="${tournament.format.name().replace('_',' ')}">—</div>
+                        </div>
+                        <div class="mb-2" th:if="${tournament.startDate != null}">
+                            <div class="detail-label mb-1">Start Date</div>
+                            <div th:text="${#temporals.format(tournament.startDate,'MMM d, yyyy HH:mm')}">—</div>
+                        </div>
+                        <div class="mb-2">
+                            <div class="detail-label mb-1">Participants</div>
+                            <div>
+                                <span th:text="${participantCount}">0</span>
+                                <span th:if="${tournament.maxParticipants != null}"
+                                      class="text-secondary"
+                                      th:text="' / ' + ${tournament.maxParticipants}"></span>
+                                <span th:if="${tournament.maxParticipants == null}"
+                                      class="text-secondary"> registered</span>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <div class="detail-label mb-1">Organizer</div>
+                            <div th:text="${tournament.organizer.username}">—</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── Action buttons ──────────────────────────── -->
+                <div class="d-grid gap-2">
+
+                    <!-- Register: shown when open + not yet registered -->
+                    <form th:if="${tournament.status.name() == 'REGISTRATION_OPEN' and !isRegistered}"
+                          th:action="@{/tournaments/{id}/register(id=${tournament.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-person-plus me-2"></i>Register for Tournament
+                        </button>
+                    </form>
+
+                    <!-- Already registered indicator -->
+                    <div th:if="${tournament.status.name() == 'REGISTRATION_OPEN' and isRegistered}"
+                         class="alert mb-0 py-2 text-center"
+                         style="background:#19875422;color:#75b798;border:1px solid #19875455;">
+                        <i class="bi bi-check-circle me-2"></i>You are registered
+                    </div>
+
+                    <!-- Organizer / Admin actions -->
+                    <div th:if="${isOrganizer}" class="d-grid gap-2">
+
+                        <!-- Open Registration (DRAFT only) -->
+                        <form th:if="${tournament.status.name() == 'DRAFT'}"
+                              th:action="@{/tournaments/{id}/open-registration(id=${tournament.id})}"
+                              method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="btn btn-success w-100">
+                                <i class="bi bi-unlock me-2"></i>Open Registration
+                            </button>
+                        </form>
+
+                        <!-- Generate Bracket (REGISTRATION_OPEN only) -->
+                        <form th:if="${tournament.status.name() == 'REGISTRATION_OPEN'}"
+                              th:action="@{/tournaments/{id}/generate-bracket(id=${tournament.id})}"
+                              method="post"
+                              onsubmit="return confirm('Generate bracket and start the tournament? Registration will close.')">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="btn btn-success w-100">
+                                <i class="bi bi-diagram-3 me-2"></i>Generate Bracket
+                            </button>
+                        </form>
+
+                        <!-- Cancel (any non-completed status) -->
+                        <form th:if="${tournament.status.name() != 'COMPLETED' and tournament.status.name() != 'CANCELLED'}"
+                              th:action="@{/tournaments/{id}/cancel(id=${tournament.id})}"
+                              method="post"
+                              onsubmit="return confirm('Cancel this tournament? This cannot be undone.')">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="btn btn-outline-danger w-100">
+                                <i class="bi bi-x-circle me-2"></i>Cancel Tournament
+                            </button>
+                        </form>
+
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- ── Right column: participants ────────────────────── -->
+            <div class="col-12 col-lg-8">
+                <div class="card">
+                    <div class="card-header d-flex align-items-center justify-content-between py-3">
+                        <span style="color:#2E75B6;font-size:.72rem;font-weight:700;
+                                     letter-spacing:.1em;text-transform:uppercase;">
+                            <i class="bi bi-people me-2"></i>Participants
+                        </span>
+                        <span class="badge rounded-pill bg-secondary"
+                              th:text="${participantCount}">0</span>
+                    </div>
+
+                    <div class="card-body p-0">
+
+                        <!-- Empty state -->
+                        <div th:if="${participants.isEmpty()}"
+                             class="text-center py-5 text-secondary">
+                            <i class="bi bi-person-x" style="font-size:2.5rem;color:#2d3045;"></i>
+                            <p class="mt-2 mb-0">No participants yet.</p>
+                        </div>
+
+                        <!-- Participant list -->
+                        <ul class="list-group list-group-flush" th:unless="${participants.isEmpty()}">
+                            <li th:each="p, iter : ${participants}"
+                                class="list-group-item border-secondary participant-row">
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="text-secondary small" style="width:2rem;"
+                                          th:text="${iter.count}">1</span>
+                                    <div class="flex-grow-1">
+                                        <span class="fw-semibold" th:text="${p.user.username}">Player</span>
+                                        <span th:if="${p.team != null}"
+                                              class="badge rounded-pill ms-2"
+                                              style="background:#6f42c122;color:#c29ffa;border:1px solid #6f42c155;"
+                                              th:text="${p.team.name}">Team</span>
+                                    </div>
+                                    <small class="text-secondary"
+                                           th:if="${p.registeredAt != null}"
+                                           th:text="${#temporals.format(p.registeredAt,'MMM d')}"></small>
+                                </div>
+                            </li>
+                        </ul>
+
+                    </div>
+                </div>
+
+                <!-- Bracket / Matches -->
+                <div class="card mt-3"
+                     th:if="${tournament.status.name() == 'IN_PROGRESS' or tournament.status.name() == 'COMPLETED'}">
+                    <div class="card-header py-3">
+                        <span style="color:#2E75B6;font-size:.72rem;font-weight:700;
+                                     letter-spacing:.1em;text-transform:uppercase;">
+                            <i class="bi bi-diagram-3 me-2"></i>Bracket / Matches
+                        </span>
+                    </div>
+
+                    <div class="card-body p-0">
+
+                        <!-- Empty state -->
+                        <div th:if="${matchesByRound.isEmpty()}"
+                             class="text-center py-5 text-secondary">
+                            <i class="bi bi-diagram-3" style="font-size:2.5rem;color:#2d3045;"></i>
+                            <p class="mt-2 mb-0 small">No matches generated yet.</p>
+                        </div>
+
+                        <!-- Rounds -->
+                        <div th:each="entry : ${matchesByRound}" class="p-3 border-bottom" style="border-color:#2d3045 !important;">
+
+                            <div class="mb-2">
+                                <span style="color:#2E75B6;font-size:.7rem;font-weight:700;
+                                             letter-spacing:.1em;text-transform:uppercase;">
+                                    Round <span th:text="${entry.key}"></span>
+                                </span>
+                            </div>
+
+                            <div th:each="match : ${entry.value}" class="card mb-2" style="background:#0f1117;border-color:#2d3045;">
+                                <div class="card-body py-2 px-3">
+
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+
+                                        <!-- Player A -->
+                                        <span class="fw-semibold"
+                                              th:text="${match.playerA.username}"
+                                              th:classappend="${match.winner != null and match.winner.id == match.playerA.id} ? 'text-warning' : ''">
+                                            Player A
+                                        </span>
+
+                                        <!-- Scores or VS -->
+                                        <span th:if="${match.status.name() == 'COMPLETED'}"
+                                              class="badge rounded-pill"
+                                              style="background:#2d3045;color:#adb5bd;font-size:.85rem;padding:.35em .7em;">
+                                            <span th:text="${match.scoreA}">0</span>
+                                            &nbsp;:&nbsp;
+                                            <span th:text="${match.playerB != null ? match.scoreB : '—'}">0</span>
+                                        </span>
+                                        <span th:unless="${match.status.name() == 'COMPLETED'}"
+                                              class="text-secondary small">vs</span>
+
+                                        <!-- Player B (or BYE) -->
+                                        <span th:if="${match.playerB != null}"
+                                              class="fw-semibold"
+                                              th:text="${match.playerB.username}"
+                                              th:classappend="${match.winner != null and match.winner.id == match.playerB.id} ? 'text-warning' : ''">
+                                            Player B
+                                        </span>
+                                        <span th:if="${match.playerB == null}"
+                                              class="text-secondary small fst-italic">BYE</span>
+
+                                        <!-- Status badge -->
+                                        <span th:if="${match.status.name() == 'COMPLETED'}"
+                                              class="badge rounded-pill ms-auto"
+                                              style="background:#0d6efd22;color:#6ea8fe;border:1px solid #0d6efd55;">
+                                            <i class="bi bi-check-circle me-1"></i>Done
+                                        </span>
+                                        <span th:unless="${match.status.name() == 'COMPLETED'}"
+                                              class="badge rounded-pill ms-auto"
+                                              style="background:#ffc10722;color:#ffc107;border:1px solid #ffc10755;">
+                                            Scheduled
+                                        </span>
+
+                                        <!-- View link -->
+                                        <a th:href="@{/matches/{id}(id=${match.id})}"
+                                           class="btn btn-outline-secondary btn-sm py-0">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                    </div>
+
+                                    <!-- Winner ribbon -->
+                                    <div th:if="${match.winner != null}" class="mt-1 small"
+                                         style="color:#ffc107;">
+                                        <i class="bi bi-trophy me-1"></i>Winner:
+                                        <span th:text="${match.winner.username}"></span>
+                                    </div>
+
+                                    <!-- Submit result form (organizer, not completed, not a bye) -->
+                                    <div th:if="${isOrganizer and match.status.name() != 'COMPLETED' and match.playerB != null}"
+                                         class="mt-2 pt-2" style="border-top:1px solid #2d3045;">
+                                        <form th:action="@{/matches/{id}/result(id=${match.id})}" method="post"
+                                              class="d-flex align-items-center gap-2 flex-wrap">
+                                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                            <label class="small text-secondary mb-0"
+                                                   th:text="${match.playerA.username + ':'}" style="min-width:4rem;"></label>
+                                            <input type="number" name="scoreA" value="0" min="0" max="999"
+                                                   class="form-control form-control-sm" style="width:5rem;">
+                                            <label class="small text-secondary mb-0"
+                                                   th:text="${match.playerB.username + ':'}" style="min-width:4rem;"></label>
+                                            <input type="number" name="scoreB" value="0" min="0" max="999"
+                                                   class="form-control form-control-sm" style="width:5rem;">
+                                            <button type="submit" class="btn btn-primary btn-sm">
+                                                <i class="bi bi-check me-1"></i>Submit
+                                            </button>
+                                        </form>
+                                    </div>
+
+                                </div>
+                            </div><!-- /match card -->
+
+                        </div><!-- /round -->
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<th:block id="viewScripts"></th:block>
+</body>
+</html>

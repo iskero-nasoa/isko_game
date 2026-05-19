@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(
+          ~{::title},
+          ~{::#gamePlayContent},
+          ~{::head-extras},
+          ~{::#gamePlayScripts}
+      )}">
+<head>
+    <title>Tic-Tac-Toe &mdash; GameArena</title>
+    <th:block th:fragment="head-extras">
+        <style>
+            /* Board */
+            .ttt-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+                max-width: 300px;
+                margin: 0 auto;
+            }
+            .ttt-cell {
+                width: 100%;
+                aspect-ratio: 1;
+                font-size: 2.6rem;
+                font-weight: 700;
+                border: 2px solid #2d3045;
+                background: #1a1d27;
+                color: #adb5bd;
+                cursor: pointer;
+                border-radius: 10px;
+                transition: background .12s, border-color .12s;
+                line-height: 1;
+            }
+            .ttt-cell:hover:not(:disabled):not(.cell-x):not(.cell-o) {
+                background: #2d3045;
+                border-color: #7c83fd;
+            }
+            .ttt-cell:disabled { cursor: default; opacity: .9; }
+            .cell-x { color: #6ea8fe; border-color: #0d6efd66; }
+            .cell-o { color: #ea868f; border-color: #dc354566; }
+            .cell-win {
+                border-color: #ffc107 !important;
+                background: #ffc10718 !important;
+                box-shadow: 0 0 10px #ffc10740;
+            }
+            /* Legend */
+            .symbol-x { color: #6ea8fe; font-weight: 700; }
+            .symbol-o { color: #ea868f; font-weight: 700; }
+            /* Status panel */
+            #statusPanel { min-height: 2.4rem; }
+        </style>
+    </th:block>
+</head>
+<body>
+
+<div id="gamePlayContent">
+    <div class="container py-5">
+
+        <!-- Back link -->
+        <a th:href="@{/matches/{id}(id=${matchId})}"
+           class="text-secondary text-decoration-none small">
+            <i class="bi bi-arrow-left me-1"></i>Back to Match
+        </a>
+
+        <div class="row justify-content-center mt-4">
+            <div class="col-12 col-md-8 col-lg-6">
+
+                <!-- Header -->
+                <div class="text-center mb-4">
+                    <h2 class="fw-bold mb-1">
+                        <i class="bi bi-grid-3x3 me-2" style="color:#7c83fd"></i>Tic-Tac-Toe
+                    </h2>
+                    <div class="text-secondary small">
+                        <span class="symbol-x" th:text="${playerAUsername}">Player A</span>
+                        <span class="mx-1">=</span><span class="symbol-x">X</span>
+                        <span class="mx-2">·</span>
+                        <span class="symbol-o" th:text="${playerBUsername}">Player B</span>
+                        <span class="mx-1">=</span><span class="symbol-o">O</span>
+                    </div>
+                </div>
+
+                <!-- Status panel -->
+                <div id="statusPanel" class="text-center mb-4">
+                    <span id="turnIndicator" class="badge rounded-pill bg-secondary fs-6 px-4 py-2">
+                        Connecting…
+                    </span>
+                </div>
+
+                <!-- Board -->
+                <div class="ttt-grid mb-4">
+                    <button class="ttt-cell" onclick="sendMove(0)" id="cell-0" disabled></button>
+                    <button class="ttt-cell" onclick="sendMove(1)" id="cell-1" disabled></button>
+                    <button class="ttt-cell" onclick="sendMove(2)" id="cell-2" disabled></button>
+                    <button class="ttt-cell" onclick="sendMove(3)" id="cell-3" disabled></button>
+                    <button class="ttt-cell" onclick="sendMove(4)" id="cell-4" disabled></button>
+                    <button class="ttt-cell" onclick="sendMove(5)" id="cell-5" disabled></button>
+                    <button class="ttt-cell" onclick="sendMove(6)" id="cell-6" disabled></button>
+                    <button class="ttt-cell" onclick="sendMove(7)" id="cell-7" disabled></button>
+                    <button class="ttt-cell" onclick="sendMove(8)" id="cell-8" disabled></button>
+                </div>
+
+                <!-- Game-over panel (hidden until game ends) -->
+                <div id="gameOverPanel" class="d-none text-center">
+                    <div class="card p-4" style="border-color:#7c83fd44;">
+                        <div id="gameOverText" class="fw-bold fs-5 mb-3"></div>
+                        <div class="d-flex gap-2 justify-content-center flex-wrap">
+                            <a th:href="@{/tournaments/{id}(id=${tournamentId})}"
+                               class="btn btn-primary">
+                                <i class="bi bi-trophy me-2"></i>Back to Tournament
+                            </a>
+                            <a th:href="@{/matches/{id}(id=${matchId})}"
+                               class="btn btn-outline-secondary">
+                                <i class="bi bi-eye me-2"></i>Match Detail
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Connection error -->
+                <div id="connError" class="d-none alert alert-danger text-center">
+                    <i class="bi bi-wifi-off me-2"></i>Connection lost. Please refresh the page.
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block id="gamePlayScripts">
+    <!-- SockJS + STOMP via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+    <script th:inline="javascript">
+        const SESSION_ID      = /*[[${sessionId}]]*/ 0;
+        const CURRENT_USER    = /*[[${currentUsername}]]*/ '';
+        const PLAYER_A        = /*[[${playerAUsername}]]*/ '';
+        const PLAYER_B        = /*[[${playerBUsername}]]*/ '';
+
+        let stompClient = null;
+
+        // ── WebSocket connection ──────────────────────────────────────────────
+
+        function connect() {
+            const socket = new SockJS('/ws/game');
+            stompClient = Stomp.over(socket);
+            stompClient.debug = null; // silence STOMP debug logs
+
+            stompClient.connect({}, function () {
+                stompClient.subscribe('/topic/game/' + SESSION_ID, function (msg) {
+                    applyState(JSON.parse(msg.body));
+                });
+                loadInitialState();
+            }, function () {
+                document.getElementById('connError').classList.remove('d-none');
+            });
+        }
+
+        function loadInitialState() {
+            fetch('/api/game/' + SESSION_ID + '/state')
+                .then(r => r.json())
+                .then(applyState);
+        }
+
+        // ── Move ──────────────────────────────────────────────────────────────
+
+        function sendMove(position) {
+            if (!stompClient || !stompClient.connected) return;
+            stompClient.send('/app/game/move', {}, JSON.stringify({
+                sessionId: SESSION_ID,
+                position: position
+            }));
+        }
+
+        // ── Render ────────────────────────────────────────────────────────────
+
+        function applyState(state) {
+            if (!state || !state.board) return;
+
+            // Ignore error payloads silently (move rejected by server)
+            if (state.message && state.message.startsWith('ERROR:')) return;
+
+            renderBoard(state);
+            renderStatus(state);
+
+            if (state.status === 'FINISHED') {
+                showGameOver(state);
+            }
+        }
+
+        function renderBoard(state) {
+            const isMyTurn = state.status === 'ACTIVE' && state.currentTurnUsername === CURRENT_USER;
+
+            for (let i = 0; i < 9; i++) {
+                const cell = document.getElementById('cell-' + i);
+                const ch   = state.board.charAt(i);
+
+                // Symbol + colour
+                cell.textContent = (ch === '-') ? '' : ch;
+                cell.className   = 'ttt-cell';
+                if (ch === 'X') cell.classList.add('cell-x');
+                if (ch === 'O') cell.classList.add('cell-o');
+
+                // Enable only empty cells on my turn while game is active
+                cell.disabled = !(isMyTurn && ch === '-');
+            }
+
+            // Highlight winning cells
+            if (state.winningCells) {
+                state.winningCells.forEach(idx => {
+                    document.getElementById('cell-' + idx).classList.add('cell-win');
+                });
+            }
+        }
+
+        function renderStatus(state) {
+            const el = document.getElementById('turnIndicator');
+            if (state.status === 'ACTIVE') {
+                if (state.currentTurnUsername === CURRENT_USER) {
+                    el.textContent = 'Your turn!';
+                    el.className   = 'badge rounded-pill bg-success fs-6 px-4 py-2';
+                } else {
+                    el.textContent = state.currentTurnUsername + "'s turn…";
+                    el.className   = 'badge rounded-pill bg-secondary fs-6 px-4 py-2';
+                }
+            } else if (state.status === 'FINISHED') {
+                if (!state.winnerUsername) {
+                    el.textContent = "It's a draw!";
+                    el.className   = 'badge rounded-pill bg-secondary fs-6 px-4 py-2';
+                } else if (state.winnerUsername === CURRENT_USER) {
+                    el.textContent = 'You win! 🏆';
+                    el.className   = 'badge rounded-pill bg-warning text-dark fs-6 px-4 py-2';
+                } else {
+                    el.textContent = state.winnerUsername + ' wins!';
+                    el.className   = 'badge rounded-pill bg-danger fs-6 px-4 py-2';
+                }
+            }
+        }
+
+        function showGameOver(state) {
+            const panel = document.getElementById('gameOverPanel');
+            const text  = document.getElementById('gameOverText');
+            panel.classList.remove('d-none');
+
+            if (!state.winnerUsername) {
+                text.textContent = "It's a draw! Well played.";
+                text.style.color = '#adb5bd';
+            } else if (state.winnerUsername === CURRENT_USER) {
+                text.textContent = '🏆 You won! Congratulations!';
+                text.style.color = '#ffc107';
+            } else {
+                text.textContent = state.winnerUsername + ' won. Better luck next time!';
+                text.style.color = '#ea868f';
+            }
+        }
+
+        // Start
+        connect();
+    </script>
+</th:block>
+</body>
+</html>

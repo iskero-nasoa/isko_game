@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(
+          ~{::title},
+          ~{::#adminPanelContent},
+          ~{::head-extras},
+          ~{::#adminPanelScripts}
+      )}">
+<head>
+    <title>Admin Panel &mdash; GameArena</title>
+    <th:block th:fragment="head-extras">
+        <style>
+            .status-badge-DRAFT            { background:#6c757d22; color:#adb5bd; border:1px solid #6c757d55; }
+            .status-badge-REGISTRATION_OPEN{ background:#19875422; color:#75b798; border:1px solid #19875455; }
+            .status-badge-IN_PROGRESS      { background:#ffc10722; color:#ffc107; border:1px solid #ffc10755; }
+            .status-badge-COMPLETED        { background:#0d6efd22; color:#6ea8fe; border:1px solid #0d6efd55; }
+            .status-badge-CANCELLED        { background:#dc354522; color:#ea868f; border:1px solid #dc354555; }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="adminPanelContent">
+    <div class="container py-5">
+
+        <div class="mb-4">
+            <h2 class="fw-bold mb-1">
+                <i class="bi bi-shield-lock me-2" style="color:#2E75B6"></i>Admin Panel
+            </h2>
+            <p class="text-secondary mb-0">Manage users and tournaments.</p>
+        </div>
+
+        <!-- Flash messages -->
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i><span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- ── User Management ─────────────────────────────────────────── -->
+        <div class="card mb-5">
+            <div class="card-header d-flex align-items-center justify-content-between py-3">
+                <span class="section-label">
+                    <i class="bi bi-people me-2"></i>User Management
+                </span>
+                <span class="badge rounded-pill bg-secondary" th:text="${users.size()}">0</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover mb-0"
+                       style="--bs-table-bg:#1a1d27;--bs-table-hover-bg:#2d304522;">
+                    <thead style="border-bottom:1px solid #2d3045;">
+                        <tr class="text-secondary small">
+                            <th class="py-3 ps-4 fw-semibold">#</th>
+                            <th class="py-3 fw-semibold">Username</th>
+                            <th class="py-3 fw-semibold">Email</th>
+                            <th class="py-3 fw-semibold">Role</th>
+                            <th class="py-3 fw-semibold">Joined</th>
+                            <th class="py-3 fw-semibold">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="u, iter : ${users}">
+                            <td class="py-3 ps-4 text-secondary" th:text="${iter.count}">1</td>
+                            <td class="py-3">
+                                <a th:href="@{/users/{id}(id=${u.id})}"
+                                   class="fw-semibold text-decoration-none text-white"
+                                   th:text="${u.username}">user</a>
+                            </td>
+                            <td class="py-3 text-secondary small" th:text="${u.email}">email</td>
+                            <td class="py-3">
+                                <span th:switch="${u.role.name()}">
+                                    <span th:case="'ADMIN'" class="badge rounded-pill"
+                                          style="background:#dc354522;color:#ea868f;border:1px solid #dc354555;">ADMIN</span>
+                                    <span th:case="'ORGANIZER'" class="badge rounded-pill"
+                                          style="background:#ffc10722;color:#ffc107;border:1px solid #ffc10755;">ORGANIZER</span>
+                                    <span th:case="*" class="badge rounded-pill"
+                                          style="background:#6c757d22;color:#adb5bd;border:1px solid #6c757d55;">PLAYER</span>
+                                </span>
+                            </td>
+                            <td class="py-3 text-secondary small"
+                                th:text="${#temporals.format(u.createdAt,'MMM d, yyyy')}">—</td>
+                            <td class="py-3">
+                                <div class="d-flex gap-2 flex-wrap"
+                                     th:unless="${u.role.name() == 'ADMIN'}">
+                                    <!-- Promote to ORGANIZER -->
+                                    <form th:if="${u.role.name() == 'PLAYER'}"
+                                          th:action="@{/admin/promote/{id}(id=${u.id})}"
+                                          method="post" class="d-inline">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <input type="hidden" name="role" value="ORGANIZER">
+                                        <button type="submit" class="btn btn-outline-warning btn-sm">
+                                            <i class="bi bi-arrow-up-circle me-1"></i>→ Organizer
+                                        </button>
+                                    </form>
+                                    <!-- Promote to ADMIN -->
+                                    <form th:action="@{/admin/promote/{id}(id=${u.id})}"
+                                          method="post" class="d-inline"
+                                          onsubmit="return confirm('Grant ADMIN role to this user?')">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <input type="hidden" name="role" value="ADMIN">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                            <i class="bi bi-shield me-1"></i>→ Admin
+                                        </button>
+                                    </form>
+                                </div>
+                                <span th:if="${u.role.name() == 'ADMIN'}"
+                                      class="text-secondary small">—</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ── Tournament Management ────────────────────────────────────── -->
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between py-3">
+                <span class="section-label">
+                    <i class="bi bi-trophy me-2"></i>Tournament Management
+                </span>
+                <span class="badge rounded-pill bg-secondary" th:text="${tournaments.size()}">0</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover mb-0"
+                       style="--bs-table-bg:#1a1d27;--bs-table-hover-bg:#2d304522;">
+                    <thead style="border-bottom:1px solid #2d3045;">
+                        <tr class="text-secondary small">
+                            <th class="py-3 ps-4 fw-semibold">Name</th>
+                            <th class="py-3 fw-semibold">Status</th>
+                            <th class="py-3 fw-semibold">Format</th>
+                            <th class="py-3 fw-semibold">Organizer</th>
+                            <th class="py-3 fw-semibold">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="t : ${tournaments}">
+                            <td class="py-3 ps-4">
+                                <a th:href="@{/tournaments/{id}(id=${t.id})}"
+                                   class="fw-semibold text-decoration-none text-white"
+                                   th:text="${t.name}">Tournament</a>
+                            </td>
+                            <td class="py-3">
+                                <span class="badge rounded-pill"
+                                      th:classappend="'status-badge-' + ${t.status.name()}"
+                                      th:text="${t.status.name().replace('_',' ')}">Status</span>
+                            </td>
+                            <td class="py-3 text-secondary small"
+                                th:text="${t.format.name().replace('_',' ')}">Format</td>
+                            <td class="py-3 text-secondary small"
+                                th:text="${t.organizer.username}">Organizer</td>
+                            <td class="py-3">
+                                <form th:if="${t.status.name() != 'COMPLETED' and t.status.name() != 'CANCELLED'}"
+                                      th:action="@{/admin/cancel-tournament/{id}(id=${t.id})}"
+                                      method="post" class="d-inline"
+                                      onsubmit="return confirm('Cancel this tournament?')">
+                                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                        <i class="bi bi-x-circle me-1"></i>Cancel
+                                    </button>
+                                </form>
+                                <span th:if="${t.status.name() == 'COMPLETED' or t.status.name() == 'CANCELLED'}"
+                                      class="text-secondary small">—</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${tournaments.isEmpty()}">
+                            <td colspan="5" class="text-center text-secondary py-4">No tournaments yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+<th:block id="adminPanelScripts"></th:block>
+</body>
+</html>

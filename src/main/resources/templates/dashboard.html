@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(
+          ~{::title},
+          ~{::#dashContent},
+          ~{::head-extras},
+          ~{::#dashScripts}
+      )}">
+<head>
+    <title>Dashboard &mdash; GameArena</title>
+    <th:block th:fragment="head-extras">
+        <style>
+            .empty-state { color: #6c757d; padding: 2.5rem 1rem; }
+            .stat-value  { font-size: 1.6rem; font-weight: 700; color: #2E75B6; line-height: 1.1; }
+            .stat-label  { font-size: .72rem; color: #adb5bd; text-transform: uppercase;
+                           letter-spacing: .07em; margin-top: .15rem; }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="dashContent">
+    <div class="container py-5">
+
+        <!-- Welcome banner -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
+            <div>
+                <h1 class="fw-bold mb-1">
+                    Welcome back,
+                    <span th:text="${user.username}" style="color:#2E75B6;">Player</span>
+                    <span class="badge bg-secondary badge-role ms-2 fw-normal"
+                          th:text="${user.role}">PLAYER</span>
+                </h1>
+                <p class="text-secondary mb-0">
+                    Member since
+                    <span th:text="${#temporals.format(user.createdAt, 'MMMM d, yyyy')}">—</span>
+                </p>
+            </div>
+            <a th:href="@{/tournaments}" class="btn btn-primary">
+                <i class="bi bi-plus-circle me-2"></i>Browse Tournaments
+            </a>
+        </div>
+
+        <!-- Stats row -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-sm-3">
+                <div class="card text-center py-3">
+                    <div class="stat-value" th:text="${stats.rating}">1000</div>
+                    <div class="stat-label">Rating</div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-3">
+                <div class="card text-center py-3">
+                    <div class="stat-value" style="color:#75b798;" th:text="${stats.wins}">0</div>
+                    <div class="stat-label">Wins</div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-3">
+                <div class="card text-center py-3">
+                    <div class="stat-value" style="color:#ea868f;" th:text="${stats.losses}">0</div>
+                    <div class="stat-label">Losses</div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-3">
+                <div class="card text-center py-3">
+                    <div class="stat-value" style="color:#ffc107;" th:text="${winRate + '%'}">0%</div>
+                    <div class="stat-label">Win Rate</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+
+            <!-- My Upcoming Matches -->
+            <div class="col-12 col-lg-7">
+                <div class="card h-100">
+                    <div class="card-header d-flex align-items-center justify-content-between py-3">
+                        <span class="section-label">
+                            <i class="bi bi-calendar2-event me-2"></i>My Upcoming Matches
+                        </span>
+                        <span class="badge rounded-pill bg-secondary"
+                              th:text="${upcomingMatches.size()}">0</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div th:if="${upcomingMatches.isEmpty()}" class="empty-state text-center">
+                            <i class="bi bi-calendar-x" style="font-size:2.5rem;color:#2d3045;"></i>
+                            <p class="mt-2 mb-0">No upcoming matches scheduled.</p>
+                            <a th:href="@{/tournaments}" class="btn btn-outline-primary btn-sm mt-3">
+                                Find a tournament
+                            </a>
+                        </div>
+                        <ul class="list-group list-group-flush" th:unless="${upcomingMatches.isEmpty()}">
+                            <li th:each="match : ${upcomingMatches}"
+                                class="list-group-item border-secondary py-3">
+                                <div class="d-flex align-items-start justify-content-between gap-2">
+                                    <div>
+                                        <div class="fw-semibold mb-1">
+                                            <span th:text="${match.playerA.username}">A</span>
+                                            <span class="text-secondary mx-2">vs</span>
+                                            <span th:text="${match.playerB != null ? match.playerB.username : 'BYE'}">B</span>
+                                        </div>
+                                        <small class="text-secondary">
+                                            <i class="bi bi-trophy me-1"></i>
+                                            <span th:text="${match.tournament.name}">Tournament</span>
+                                            &mdash; Round <span th:text="${match.round}">1</span>
+                                        </small>
+                                    </div>
+                                    <div class="d-flex gap-2 align-items-center flex-shrink-0">
+                                        <span th:if="${match.status.name() == 'SCHEDULED'}"
+                                              class="badge rounded-pill"
+                                              style="background:#0d6efd22;color:#6ea8fe;border:1px solid #0d6efd55;">
+                                            Scheduled
+                                        </span>
+                                        <span th:if="${match.status.name() == 'IN_PROGRESS'}"
+                                              class="badge rounded-pill"
+                                              style="background:#19875422;color:#75b798;border:1px solid #19875455;">
+                                            <i class="bi bi-circle-fill me-1" style="font-size:.45rem;"></i>Live
+                                        </span>
+                                        <a th:href="@{/matches/{id}(id=${match.id})}"
+                                           class="btn btn-outline-primary btn-sm">View</a>
+                                        <a th:if="${match.tournament.isInternal and match.playerB != null}"
+                                           th:href="@{/matches/{id}/play(id=${match.id})}"
+                                           class="btn btn-primary btn-sm">
+                                            <i class="bi bi-play-fill me-1"></i>Play
+                                        </a>
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- My Active Tournaments -->
+            <div class="col-12 col-lg-5">
+                <div class="card h-100">
+                    <div class="card-header d-flex align-items-center justify-content-between py-3">
+                        <span class="section-label">
+                            <i class="bi bi-trophy me-2"></i>My Tournaments
+                        </span>
+                        <span class="badge rounded-pill bg-secondary"
+                              th:text="${myTournaments.size()}">0</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div th:if="${myTournaments.isEmpty()}" class="empty-state text-center">
+                            <i class="bi bi-trophy" style="font-size:2.5rem;color:#2d3045;"></i>
+                            <p class="mt-2 mb-0">You have not joined any active tournaments.</p>
+                            <a th:href="@{/tournaments}" class="btn btn-outline-primary btn-sm mt-3">
+                                Browse tournaments
+                            </a>
+                        </div>
+                        <ul class="list-group list-group-flush" th:unless="${myTournaments.isEmpty()}">
+                            <li th:each="p : ${myTournaments}"
+                                class="list-group-item border-secondary py-3">
+                                <div class="d-flex align-items-start justify-content-between gap-2">
+                                    <div>
+                                        <div class="fw-semibold mb-1"
+                                             th:text="${p.tournament.name}">Tournament</div>
+                                        <div class="d-flex gap-2 flex-wrap">
+                                            <span class="badge rounded-pill"
+                                                  style="background:#2E75B622;color:#2E75B6;border:1px solid #2E75B655;"
+                                                  th:text="${p.tournament.gameType}">Game</span>
+                                            <span class="badge rounded-pill"
+                                                  style="background:#19875422;color:#75b798;border:1px solid #19875455;"
+                                                  th:text="${p.tournament.status.name().replace('_',' ')}">Status</span>
+                                        </div>
+                                    </div>
+                                    <a th:href="@{/tournaments/{id}(id=${p.tournament.id})}"
+                                       class="btn btn-outline-primary btn-sm flex-shrink-0">View</a>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="card-footer text-center py-2" th:unless="${myTournaments.isEmpty()}">
+                        <a th:href="@{/tournaments}" class="small text-decoration-none text-accent">
+                            All tournaments <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /row -->
+    </div>
+</div>
+<th:block id="dashScripts"></th:block>
+</body>
+</html>

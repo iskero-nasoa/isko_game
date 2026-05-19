@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(
+          ~{::title},
+          ~{::#loginContent},
+          ~{::head-extras},
+          ~{::#loginScripts}
+      )}">
+<head>
+    <title>Login &mdash; GameArena</title>
+    <th:block th:fragment="head-extras"></th:block>
+</head>
+<body>
+
+<main id="loginContent">
+    <div class="container d-flex justify-content-center align-items-center"
+         style="min-height: calc(100vh - 130px);">
+        <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
+
+            <div class="text-center mb-4">
+                <i class="bi bi-controller" style="font-size:3rem; color:#2E75B6;"></i>
+                <h2 class="fw-bold mt-2">Welcome back</h2>
+                <p class="text-secondary">Sign in to your GameArena account</p>
+            </div>
+
+            <!-- Success flash after registration -->
+            <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="bi bi-check-circle me-2"></i>
+                <span th:text="${success}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <!-- Login error -->
+            <div th:if="${param.error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-triangle me-2"></i>
+                Invalid username or password.
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <!-- Logged out -->
+            <div th:if="${param.logout}" class="alert alert-info alert-dismissible fade show" role="alert">
+                <i class="bi bi-info-circle me-2"></i>
+                You have been logged out.
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <div class="card shadow">
+                <div class="card-body p-4">
+                    <form th:action="@{/login}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+                        <div class="mb-3">
+                            <label for="username" class="form-label fw-semibold">Username</label>
+                            <div class="input-group">
+                                <span class="input-group-text">
+                                    <i class="bi bi-person text-secondary"></i>
+                                </span>
+                                <input type="text" id="username" name="username"
+                                       class="form-control" placeholder="Enter your username"
+                                       autocomplete="username" required autofocus>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="password" class="form-label fw-semibold">Password</label>
+                            <div class="input-group">
+                                <span class="input-group-text">
+                                    <i class="bi bi-lock text-secondary"></i>
+                                </span>
+                                <input type="password" id="password" name="password"
+                                       class="form-control" placeholder="Enter your password"
+                                       autocomplete="current-password" required>
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        onclick="togglePassword('password', this)">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <p class="text-center text-secondary mt-3 small">
+                Don't have an account?
+                <a th:href="@{/register}" style="color:#2E75B6;" class="text-decoration-none">
+                    Register here
+                </a>
+            </p>
+
+        </div>
+    </div>
+</main>
+
+<th:block id="loginScripts">
+    <script>
+        function togglePassword(fieldId, btn) {
+            const field = document.getElementById(fieldId);
+            const icon  = btn.querySelector('i');
+            if (field.type === 'password') {
+                field.type = 'text';
+                icon.classList.replace('bi-eye', 'bi-eye-slash');
+            } else {
+                field.type = 'password';
+                icon.classList.replace('bi-eye-slash', 'bi-eye');
+            }
+        }
+    </script>
+</th:block>
+</body>
+</html>

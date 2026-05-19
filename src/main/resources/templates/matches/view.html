@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(
+          ~{::title},
+          ~{::#matchViewContent},
+          ~{::head-extras},
+          ~{::#matchViewScripts}
+      )}">
+<head>
+    <title th:text="'Match #' + ${match.id} + ' — GameArena'">Match &mdash; GameArena</title>
+    <th:block th:fragment="head-extras">
+        <style>
+            .player-card { background:#0f1117; border:1px solid #2d3045; border-radius:.5rem; }
+            .score-box   { font-size:2.5rem; font-weight:700; color:#2E75B6; line-height:1; }
+            .winner-glow { border-color:#ffc107 !important; box-shadow:0 0 12px #ffc10733; }
+        </style>
+    </th:block>
+</head>
+<body>
+
+<div id="matchViewContent">
+    <div class="container py-5">
+
+        <!-- Back link -->
+        <a th:href="@{/tournaments/{id}(id=${match.tournament.id})}"
+           class="text-secondary text-decoration-none small">
+            <i class="bi bi-arrow-left me-1"></i>Back to Tournament
+        </a>
+
+        <!-- Flash messages -->
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show mt-3" role="alert">
+            <i class="bi bi-check-circle me-2"></i><span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <div class="mt-4 mb-3 d-flex align-items-center gap-3 flex-wrap">
+            <h2 class="fw-bold mb-0">
+                <i class="bi bi-controller me-2" style="color:#2E75B6"></i>Match Detail
+            </h2>
+            <span class="badge rounded-pill"
+                  th:classappend="${match.status.name() == 'COMPLETED'} ? 'bg-primary' : 'bg-warning text-dark'"
+                  th:text="${match.status.name()}">Status</span>
+            <span class="text-secondary small">
+                <span th:text="${match.tournament.name}">Tournament</span>
+                &mdash; Round <span th:text="${match.round}">1</span>
+            </span>
+        </div>
+
+        <!-- Score card -->
+        <div class="card mb-4">
+            <div class="card-body py-4">
+                <div class="row g-3 align-items-center text-center">
+
+                    <!-- Player A -->
+                    <div class="col-12 col-md-4">
+                        <div class="player-card p-3"
+                             th:classappend="${match.winner != null and match.winner.id == match.playerA.id} ? 'winner-glow' : ''">
+                            <div class="fw-bold fs-5 mb-1" th:text="${match.playerA.username}">Player A</div>
+                            <div th:if="${match.winner != null and match.winner.id == match.playerA.id}"
+                                 class="small mt-1" style="color:#ffc107;">
+                                <i class="bi bi-trophy me-1"></i>Winner
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Score -->
+                    <div class="col-12 col-md-4">
+                        <div th:if="${match.status.name() == 'COMPLETED'}">
+                            <div class="d-flex justify-content-center align-items-center gap-3">
+                                <div class="score-box" th:text="${match.scoreA}">0</div>
+                                <div class="text-secondary">:</div>
+                                <div class="score-box" th:text="${match.playerB != null ? match.scoreB : '—'}">0</div>
+                            </div>
+                            <div th:if="${match.winner == null}" class="mt-2 text-secondary small">Draw</div>
+                        </div>
+                        <div th:unless="${match.status.name() == 'COMPLETED'}"
+                             class="text-secondary fw-bold fs-4">vs</div>
+                    </div>
+
+                    <!-- Player B (or BYE) -->
+                    <div class="col-12 col-md-4">
+                        <div th:if="${match.playerB != null}"
+                             class="player-card p-3"
+                             th:classappend="${match.winner != null and match.winner.id == match.playerB.id} ? 'winner-glow' : ''">
+                            <div class="fw-bold fs-5 mb-1" th:text="${match.playerB.username}">Player B</div>
+                            <div th:if="${match.winner != null and match.winner.id == match.playerB.id}"
+                                 class="small mt-1" style="color:#ffc107;">
+                                <i class="bi bi-trophy me-1"></i>Winner
+                            </div>
+                        </div>
+                        <div th:if="${match.playerB == null}"
+                             class="player-card p-3 text-secondary fst-italic">
+                            BYE — <span th:text="${match.playerA.username}"></span> advances automatically
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Submit result (organizer, not completed, not a bye) -->
+        <div th:if="${isOrganizer and match.status.name() != 'COMPLETED' and match.playerB != null}"
+             class="card mb-4" style="border-color:#2E75B644;">
+            <div class="card-header py-3">
+                <span style="color:#2E75B6;font-size:.72rem;font-weight:700;
+                             letter-spacing:.1em;text-transform:uppercase;">
+                    <i class="bi bi-pencil me-2"></i>Submit Result
+                </span>
+            </div>
+            <div class="card-body">
+                <form th:action="@{/matches/{id}/result(id=${match.id})}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-12 col-sm-4">
+                            <label class="form-label fw-semibold"
+                                   th:text="${match.playerA.username + ' score'}">Player A score</label>
+                            <input type="number" name="scoreA" value="0" min="0" max="999"
+                                   class="form-control" required>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label class="form-label fw-semibold"
+                                   th:text="${match.playerB.username + ' score'}">Player B score</label>
+                            <input type="number" name="scoreB" value="0" min="0" max="999"
+                                   class="form-control" required>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="bi bi-check-circle me-2"></i>Submit Result
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Play game link (internal tournaments, SCHEDULED or IN_PROGRESS) -->
+        <div th:if="${match.tournament.isInternal
+                      and match.playerB != null
+                      and (match.status.name() == 'SCHEDULED' or match.status.name() == 'IN_PROGRESS')}"
+             class="card" style="border-color:#2E75B644;">
+            <div class="card-body d-flex align-items-center gap-3">
+                <i class="bi bi-controller fs-3" style="color:#2E75B6;"></i>
+                <div>
+                    <div class="fw-semibold">Play this match in-app</div>
+                    <div class="text-secondary small">This is an internal tournament — play Tic-Tac-Toe directly in GameArena.</div>
+                </div>
+                <a th:href="@{/matches/{id}/play(id=${match.id})}" class="btn btn-primary ms-auto">
+                    <i class="bi bi-play-fill me-1"></i>Play Now
+                </a>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<th:block id="matchViewScripts"></th:block>
+</body>
+</html>

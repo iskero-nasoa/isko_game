@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(
+          ~{::title},
+          ~{::#profileContent},
+          ~{::head-extras},
+          ~{::#profileScripts}
+      )}">
+<head>
+    <title th:text="${profileUser.username + ' — GameArena'}">Profile &mdash; GameArena</title>
+    <th:block th:fragment="head-extras">
+        <style>
+            .stat-box { text-align:center; padding:1rem; }
+            .stat-num { font-size:1.8rem; font-weight:700; line-height:1.1; }
+            .stat-lbl { font-size:.7rem; color:#adb5bd; text-transform:uppercase; letter-spacing:.07em; }
+            .result-w { color:#75b798; font-weight:700; }
+            .result-l { color:#ea868f; font-weight:700; }
+            .result-d { color:#adb5bd; font-weight:700; }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="profileContent">
+    <div class="container py-5">
+
+        <a th:href="@{/leaderboard}" class="text-secondary text-decoration-none small">
+            <i class="bi bi-arrow-left me-1"></i>Back to Leaderboard
+        </a>
+
+        <div class="row g-4 mt-1">
+
+            <!-- Left: player card -->
+            <div class="col-12 col-lg-4">
+
+                <!-- Identity card -->
+                <div class="card mb-3">
+                    <div class="card-body text-center py-4">
+                        <div class="mb-3">
+                            <i class="bi bi-person-circle" style="font-size:4rem;color:#2E75B6;"></i>
+                        </div>
+                        <h3 class="fw-bold mb-1" th:text="${profileUser.username}">Username</h3>
+                        <span class="badge rounded-pill mb-2"
+                              style="background:#2E75B622;color:#2E75B6;border:1px solid #2E75B655;"
+                              th:text="${profileUser.role.name()}">PLAYER</span>
+                        <div class="text-secondary small mt-2">
+                            <i class="bi bi-envelope me-1"></i>
+                            <span th:text="${profileUser.email}">email</span>
+                        </div>
+                        <div class="text-secondary small mt-1">
+                            <i class="bi bi-calendar3 me-1"></i>
+                            Member since
+                            <span th:text="${#temporals.format(profileUser.createdAt,'MMM d, yyyy')}">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats card -->
+                <div class="card">
+                    <div class="card-header py-3">
+                        <span class="section-label">
+                            <i class="bi bi-graph-up me-2"></i>Stats
+                        </span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="row g-0">
+                            <div class="col-6 stat-box" style="border-right:1px solid #2d3045;border-bottom:1px solid #2d3045;">
+                                <div class="stat-num" style="color:#2E75B6;"
+                                     th:text="${stats.rating}">1000</div>
+                                <div class="stat-lbl">Rating</div>
+                            </div>
+                            <div class="col-6 stat-box" style="border-bottom:1px solid #2d3045;">
+                                <div class="stat-num" style="color:#ffc107;"
+                                     th:text="${winRate + '%'}">0%</div>
+                                <div class="stat-lbl">Win Rate</div>
+                            </div>
+                            <div class="col-4 stat-box" style="border-right:1px solid #2d3045;">
+                                <div class="stat-num" style="color:#75b798;"
+                                     th:text="${stats.wins}">0</div>
+                                <div class="stat-lbl">Wins</div>
+                            </div>
+                            <div class="col-4 stat-box" style="border-right:1px solid #2d3045;">
+                                <div class="stat-num" style="color:#ea868f;"
+                                     th:text="${stats.losses}">0</div>
+                                <div class="stat-lbl">Losses</div>
+                            </div>
+                            <div class="col-4 stat-box">
+                                <div class="stat-num text-secondary"
+                                     th:text="${stats.draws}">0</div>
+                                <div class="stat-lbl">Draws</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right: match history + tournaments -->
+            <div class="col-12 col-lg-8">
+
+                <!-- Recent matches -->
+                <div class="card mb-3">
+                    <div class="card-header d-flex align-items-center justify-content-between py-3">
+                        <span class="section-label">
+                            <i class="bi bi-clock-history me-2"></i>Recent Matches
+                        </span>
+                        <span class="badge rounded-pill bg-secondary"
+                              th:text="${recentMatches.size()}">0</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div th:if="${recentMatches.isEmpty()}" class="text-center py-4 text-secondary">
+                            <i class="bi bi-controller" style="font-size:2rem;color:#2d3045;"></i>
+                            <p class="mt-2 mb-0 small">No completed matches yet.</p>
+                        </div>
+                        <div class="table-responsive" th:unless="${recentMatches.isEmpty()}">
+                            <table class="table table-dark mb-0"
+                                   style="--bs-table-bg:#1a1d27;">
+                                <thead style="border-bottom:1px solid #2d3045;">
+                                    <tr class="text-secondary small">
+                                        <th class="py-3 ps-4 fw-semibold">Result</th>
+                                        <th class="py-3 fw-semibold">Opponent</th>
+                                        <th class="py-3 fw-semibold text-center">Score</th>
+                                        <th class="py-3 fw-semibold">Tournament</th>
+                                        <th class="py-3 fw-semibold text-center">Round</th>
+                                        <th class="py-3 fw-semibold"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="match : ${recentMatches}">
+                                        <!-- Result badge -->
+                                        <td class="py-3 ps-4">
+                                            <span th:if="${match.winner != null and match.winner.id == profileUser.id}"
+                                                  class="result-w">W</span>
+                                            <span th:if="${match.winner != null and match.winner.id != profileUser.id}"
+                                                  class="result-l">L</span>
+                                            <span th:if="${match.winner == null}"
+                                                  class="result-d">D</span>
+                                        </td>
+                                        <!-- Opponent -->
+                                        <td class="py-3">
+                                            <span th:with="opp=${match.playerA.id == profileUser.id ? match.playerB : match.playerA}">
+                                                <a th:if="${opp != null}"
+                                                   th:href="@{/users/{id}(id=${opp.id})}"
+                                                   class="text-decoration-none text-white"
+                                                   th:text="${opp.username}">Opponent</a>
+                                                <span th:if="${opp == null}" class="text-secondary fst-italic">BYE</span>
+                                            </span>
+                                        </td>
+                                        <!-- Score -->
+                                        <td class="py-3 text-center text-secondary">
+                                            <span th:with="isA=${match.playerA.id == profileUser.id}">
+                                                <span th:text="${isA ? match.scoreA : match.scoreB}">0</span>
+                                                &ndash;
+                                                <span th:text="${isA ? match.scoreB : match.scoreA}">0</span>
+                                            </span>
+                                        </td>
+                                        <!-- Tournament -->
+                                        <td class="py-3 text-secondary small"
+                                            th:text="${match.tournament.name}">Tournament</td>
+                                        <!-- Round -->
+                                        <td class="py-3 text-center text-secondary"
+                                            th:text="${match.round}">1</td>
+                                        <!-- Link -->
+                                        <td class="py-3">
+                                            <a th:href="@{/matches/{id}(id=${match.id})}"
+                                               class="btn btn-outline-secondary btn-sm py-0">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tournaments -->
+                <div class="card">
+                    <div class="card-header d-flex align-items-center justify-content-between py-3">
+                        <span class="section-label">
+                            <i class="bi bi-trophy me-2"></i>Tournaments
+                        </span>
+                        <span class="badge rounded-pill bg-secondary"
+                              th:text="${participations.size()}">0</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div th:if="${participations.isEmpty()}" class="text-center py-4 text-secondary">
+                            <i class="bi bi-trophy" style="font-size:2rem;color:#2d3045;"></i>
+                            <p class="mt-2 mb-0 small">Not registered in any tournament.</p>
+                        </div>
+                        <ul class="list-group list-group-flush" th:unless="${participations.isEmpty()}">
+                            <li th:each="p : ${participations}"
+                                class="list-group-item border-secondary py-3">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <div>
+                                        <div class="fw-semibold" th:text="${p.tournament.name}">Name</div>
+                                        <div class="d-flex gap-2 mt-1 flex-wrap">
+                                            <span class="badge rounded-pill"
+                                                  style="background:#2E75B622;color:#2E75B6;border:1px solid #2E75B655;"
+                                                  th:text="${p.tournament.gameType}">Game</span>
+                                            <span class="badge rounded-pill"
+                                                  th:classappend="'status-badge-' + ${p.tournament.status.name()}"
+                                                  th:text="${p.tournament.status.name().replace('_',' ')}">Status</span>
+                                        </div>
+                                        <small class="text-secondary" th:if="${p.registeredAt != null}">
+                                            Registered
+                                            <span th:text="${#temporals.format(p.registeredAt,'MMM d, yyyy')}"></span>
+                                        </small>
+                                    </div>
+                                    <a th:href="@{/tournaments/{id}(id=${p.tournament.id})}"
+                                       class="btn btn-outline-primary btn-sm flex-shrink-0">View</a>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+<th:block id="profileScripts"></th:block>
+</body>
+</html>

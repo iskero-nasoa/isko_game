@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{layout :: layout(
+          ~{::title},
+          ~{::#tourListContent},
+          ~{::head-extras},
+          ~{::#tourListScripts}
+      )}">
+<head>
+    <title>Tournaments &mdash; GameArena</title>
+    <th:block th:fragment="head-extras">
+        <style>
+            .status-badge-DRAFT            { background:#6c757d22; color:#adb5bd; border:1px solid #6c757d55; }
+            .status-badge-REGISTRATION_OPEN{ background:#19875422; color:#75b798; border:1px solid #19875455; }
+            .status-badge-IN_PROGRESS      { background:#ffc10722; color:#ffc107; border:1px solid #ffc10755; }
+            .status-badge-COMPLETED        { background:#0d6efd22; color:#6ea8fe; border:1px solid #0d6efd55; }
+            .status-badge-CANCELLED        { background:#dc354522; color:#ea868f; border:1px solid #dc354555; }
+            .tour-card:hover               { border-color: #2E75B6 !important; transition: border-color .2s; }
+            .filter-btn.active             { background-color:#2E75B6; color:#fff; border-color:#2E75B6; }
+        </style>
+    </th:block>
+</head>
+<body>
+
+<div id="tourListContent">
+    <div class="container py-5">
+
+        <!-- Header row -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div>
+                <h2 class="fw-bold mb-1"><i class="bi bi-trophy me-2" style="color:#2E75B6"></i>Tournaments</h2>
+                <p class="text-secondary mb-0" th:text="${tournaments.size() + ' tournament(s) found'}"></p>
+            </div>
+            <a sec:authorize="hasAnyRole('ORGANIZER','ADMIN')"
+               th:href="@{/tournaments/new}" class="btn btn-primary">
+                <i class="bi bi-plus-circle me-2"></i>Create Tournament
+            </a>
+        </div>
+
+        <!-- Flash messages -->
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i><span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i><span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Status filter pills -->
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <a th:href="@{/tournaments}"
+               th:classappend="${selectedStatus == null} ? 'active' : ''"
+               class="btn btn-outline-secondary btn-sm filter-btn">All</a>
+            <a th:each="s : ${statuses}"
+               th:href="@{/tournaments(status=${s.name()})}"
+               th:classappend="${selectedStatus == s} ? 'active' : ''"
+               th:text="${s.name().replace('_',' ')}"
+               class="btn btn-outline-secondary btn-sm filter-btn">Status</a>
+        </div>
+
+        <!-- Empty state -->
+        <div th:if="${tournaments.isEmpty()}" class="text-center py-5 text-secondary">
+            <i class="bi bi-trophy" style="font-size:3rem; color:#2d3045;"></i>
+            <p class="mt-3">No tournaments found.</p>
+            <a sec:authorize="hasAnyRole('ORGANIZER','ADMIN')"
+               th:href="@{/tournaments/new}" class="btn btn-primary">Create the first one</a>
+        </div>
+
+        <!-- Tournament cards grid -->
+        <div class="row g-3" th:unless="${tournaments.isEmpty()}">
+            <div class="col-12 col-md-6 col-xl-4" th:each="t : ${tournaments}">
+                <div class="card tour-card h-100">
+                    <div class="card-body">
+                        <!-- Status + internal badge -->
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge rounded-pill"
+                                  th:classappend="'status-badge-' + ${t.status.name()}"
+                                  th:text="${t.status.name().replace('_',' ')}">Status</span>
+                            <span th:if="${t.isInternal}"
+                                  class="badge rounded-pill"
+                                  style="background:#2E75B622;color:#2E75B6;border:1px solid #2E75B655;">
+                                <i class="bi bi-lock me-1"></i>Internal
+                            </span>
+                        </div>
+
+                        <!-- Name -->
+                        <h5 class="fw-bold mb-1" th:text="${t.name}">Tournament Name</h5>
+
+                        <!-- Game type + format -->
+                        <div class="d-flex gap-2 flex-wrap mb-3">
+                            <span class="badge rounded-pill"
+                                  style="background:#0dcaf022;color:#0dcaf0;border:1px solid #0dcaf055;"
+                                  th:text="${t.gameType}">Game</span>
+                            <span class="badge rounded-pill"
+                                  style="background:#6f42c122;color:#c29ffa;border:1px solid #6f42c155;"
+                                  th:text="${t.format.name().replace('_',' ')}">Format</span>
+                        </div>
+
+                        <!-- Meta row -->
+                        <div class="small text-secondary mb-1" th:if="${t.startDate != null}">
+                            <i class="bi bi-calendar3 me-1"></i>
+                            Starts <span th:text="${#temporals.format(t.startDate,'MMM d, yyyy')}"></span>
+                        </div>
+                        <div class="small text-secondary mb-1">
+                            <i class="bi bi-person me-1"></i>
+                            Organizer: <span th:text="${t.organizer.username}"></span>
+                        </div>
+                        <div class="small text-secondary" th:if="${t.maxParticipants != null}">
+                            <i class="bi bi-people me-1"></i>
+                            Max <span th:text="${t.maxParticipants}"></span> participants
+                        </div>
+                    </div>
+
+                    <div class="card-footer d-flex gap-2">
+                        <a th:href="@{/tournaments/{id}(id=${t.id})}"
+                           class="btn btn-outline-primary btn-sm flex-fill">
+                            <i class="bi bi-eye me-1"></i>View
+                        </a>
+                        <form th:if="${t.status.name() == 'REGISTRATION_OPEN'}"
+                              th:action="@{/tournaments/{id}/register(id=${t.id})}" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <i class="bi bi-person-plus me-1"></i>Register
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<th:block id="tourListScripts"></th:block>
+</body>
+</html>
